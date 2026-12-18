@@ -1,0 +1,72 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Исходные файлы">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Файлы заголовков">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
+    </Filter>
+    <Filter Include="Файлы ресурсов">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    </Filter>
+    <Filter Include="attributes">
+      <UniqueIdentifier>{554fc4bc-5bcd-498a-ac68-8c13b6617971}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="products">
+      <UniqueIdentifier>{f3d462b1-f346-4db9-bc27-2baf989646ad}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\ооп1.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="Price.cpp">
+      <Filter>attributes</Filter>
+    </ClCompile>
+    <ClCompile Include="Quantity.cpp">
+      <Filter>attributes</Filter>
+    </ClCompile>
+    <ClCompile Include="Weight.cpp">
+      <Filter>attributes</Filter>
+    </ClCompile>
+    <ClCompile Include="Product.cpp">
+      <Filter>products</Filter>
+    </ClCompile>
+    <ClCompile Include="Products.cpp">
+      <Filter>products</Filter>
+    </ClCompile>
+    <ClCompile Include="Warehouse.cpp">
+      <Filter>products</Filter>
+    </ClCompile>
+    <ClCompile Include="Factories.cpp">
+      <Filter>products</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\attributes\Price.h">
+      <Filter>attributes</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\attributes\Quantity.h">
+      <Filter>attributes</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\attributes\Weight.h">
+      <Filter>attributes</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\products\Product.h">
+      <Filter>products</Filter>
+    </ClInclude>
+    <ClInclude Include="Warehouse.h">
+      <Filter>products</Filter>
+    </ClInclude>
+    <ClInclude Include="Factories.h">
+      <Filter>products</Filter>
+    </ClInclude>
+    <ClInclude Include="Products.h">
+      <Filter>products</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>
