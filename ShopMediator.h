@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include "warehouse/Warehouse.h"
 #include "OrderSystem.h"
+#include "Logging/ILogger.h"
 
 struct OrderLineInput {
     int productId;
@@ -17,13 +18,23 @@ class ShopMediator {
 private:
     Warehouse& mainWarehouse_;
     OrderCenter& orderCenter_;
+    std::shared_ptr<ILogger> logger_;
     std::unordered_map<std::string, std::shared_ptr<ShippingProxy>> shippingProxies_;
     std::unordered_map<std::string, std::shared_ptr<IPromotion>> promotions_;
 
+    void logEvent(LogLevel level, const std::string& source, const std::string& message) const {
+        if (logger_) {
+            logger_->log(LogEvent(level, source, message));
+        }
+    }
+
 public:
-    ShopMediator(Warehouse& mainWh, OrderCenter& center)
-        : mainWarehouse_(mainWh), orderCenter_(center) {
-        // Инициализируем прокси доставки из ЛР №2 с разрешёнными регионами и лимитами веса
+    ShopMediator(Warehouse& mainWh, OrderCenter& center, std::shared_ptr<ILogger> logger)
+        : mainWarehouse_(mainWh), orderCenter_(center), logger_(std::move(logger)) {
+        if (!logger_) {
+            throw std::invalid_argument("ShopMediator: logger cannot be null");
+        }
+
         std::set<std::string> standardRegions = { "RU", "Moscow", "SPb", "Kazan" };
         std::set<std::string> pickupRegions = { "RU", "Moscow", "SPb" };
 
@@ -34,20 +45,16 @@ public:
         shippingProxies_["post"] = std::make_shared<ShippingProxy>(
             std::make_shared<PostalShipping>(), standardRegions, ShippingWeight::fromKg(20.0));
 
-        // Инициализируем стратегии акций из ЛР №2
         promotions_["SALE10"] = std::make_shared<ItemsPercentPromotion>(10);
         promotions_["FREESHIP"] = std::make_shared<FreeShippingPromotion>();
         promotions_["BONUS5"] = std::make_shared<BonusCashbackPromotion>(5);
     }
 
-    // Позволяет зарегистрировать подарочную акцию на конкретный существующий товар
     void registerGiftPromotion(const std::string& code, const Product& giftProduct) {
         std::shared_ptr<Product> clonedGift(giftProduct.clone());
         promotions_[code] = std::make_shared<GiftItemPromotion>(clonedGift);
     }
 
-
-    // 1. Атомарное создание заказа 
     int createOrder(const std::string& customer,
         const std::vector<OrderLineInput>& items,
         const std::string& deliveryType,
@@ -59,6 +66,7 @@ public:
 
         auto shipIt = shippingProxies_.find(deliveryType);
         if (shipIt == shippingProxies_.end()) {
+            logEvent(LogLevel::WARNING, "DELIVERY", "Unknown delivery type requested: " + deliveryType);
             throw std::invalid_argument("Неизвестный способ доставки: " + deliveryType);
         }
 
@@ -71,7 +79,6 @@ public:
             promo = promoIt->second;
         }
 
-        //  Проверяем наличие ВСЕХ позиций на складе ДО изменения остатков
         ShippingWeight totalWeight(0);
         for (const auto& line : items) {
             if (line.quantity <= 0) {
@@ -87,30 +94,40 @@ public:
             totalWeight = totalWeight + (ShippingWeight::fromLab1Weight(prod->getWeight()) * line.quantity);
         }
 
-        //  Проверяем доступность доставки через ShippingProxy ДО резервирования товаров
         if (!shipIt->second->isAvailable(totalWeight, region)) {
+            logEvent(LogLevel::WARNING, "DELIVERY",
+                "Delivery '" + deliveryType + "' unavailable for region '" + region + "' and weight " + totalWeight.format());
             throw std::runtime_error("Доставка '" + deliveryType + "' недоступна для региона '" + region + "' или веса " + totalWeight.format());
         }
 
-        //  Создаём заказ в OrderCenter (проверит лимит активных заказов клиента из ЛР №2)
         auto order = orderCenter_.createOrder(customer, region);
 
-        //  Резервируем товары на складе и фиксируем строки заказа (снимок цены)
         for (const auto& line : items) {
             Product* prod = mainWarehouse_.findById(line.productId);
             mainWarehouse_.reserve(line.productId, line.quantity);
             order->addProduct(*prod, line.quantity);
+            logEvent(LogLevel::INFO, "WAREHOUSE",
+                "Reserved " + std::to_string(line.quantity) + " units of Product #" +
+                std::to_string(line.productId) + " (" + prod->getName() + "), available=" +
+                std::to_string(mainWarehouse_.getAvailableQuantity(line.productId)));
         }
 
         order->assignShipping(shipIt->second);
+        logEvent(LogLevel::INFO, "DELIVERY",
+            "Assigned delivery '" + deliveryType + "' to Order #" + std::to_string(order->id()) +
+            " (region: " + region + ", weight: " + totalWeight.format() + ")");
+
         if (promo) {
             order->applyPromotion(promo);
         }
 
+        logEvent(LogLevel::INFO, "ORDER",
+            "Order #" + std::to_string(order->id()) + " created for customer '" + customer +
+            "', items: " + std::to_string(items.size()) + ", status: " + statusToString(order->status()));
+
         return order->id();
     }
 
-    // 2. Оплата заказа 
     void confirmPayment(int orderId) {
         auto order = orderCenter_.findOrder(orderId);
         if (!order) {
@@ -124,10 +141,11 @@ public:
         if (order->status() == OrderStatus::Cancelled) {
             throw std::logic_error("Нельзя оплатить отменённый заказ");
         }
-        order->changeStatus(OrderStatus::Paid); // Observer обновит статистику оборота ровно один раз
+        order->changeStatus(OrderStatus::Paid);
+        logEvent(LogLevel::INFO, "ORDER",
+            "Order #" + std::to_string(orderId) + " status changed to PAID, amount: " + order->totalPayable().format());
     }
 
-    // 3. Отправка заказа 
     void shipOrder(int orderId) {
         auto order = orderCenter_.findOrder(orderId);
         if (!order) {
@@ -137,19 +155,24 @@ public:
             throw std::logic_error("Отправить можно только оплаченный заказ (текущий статус: " + statusToString(order->status()) + ")");
         }
         if (!order->isShippingStillAvailable()) {
+            logEvent(LogLevel::WARNING, "DELIVERY",
+                "Delivery became unavailable before shipping Order #" + std::to_string(orderId));
             throw std::runtime_error("Доставка для заказа №" + std::to_string(orderId) + " стала недоступна");
         }
 
-        // Списываем физический остаток со склада и снимаем резерв
         for (const auto& line : order->lines()) {
             if (!line.isGift) {
                 mainWarehouse_.commitReserve(line.productId, line.orderedQty.value());
+                logEvent(LogLevel::INFO, "WAREHOUSE",
+                    "Shipped " + std::to_string(line.orderedQty.value()) + " units of Product #" +
+                    std::to_string(line.productId) + " for Order #" + std::to_string(orderId));
             }
         }
         order->changeStatus(OrderStatus::Shipped);
+        logEvent(LogLevel::INFO, "ORDER",
+            "Order #" + std::to_string(orderId) + " shipped via " + order->region());
     }
 
-    // 4. Отмена заказа до отправки 
     void cancelOrder(int orderId) {
         auto order = orderCenter_.findOrder(orderId);
         if (!order) {
@@ -165,13 +188,17 @@ public:
         for (const auto& line : order->lines()) {
             if (!line.isGift) {
                 mainWarehouse_.releaseReserve(line.productId, line.orderedQty.value());
+                logEvent(LogLevel::INFO, "WAREHOUSE",
+                    "Released reserve of " + std::to_string(line.orderedQty.value()) +
+                    " units for Product #" + std::to_string(line.productId));
             }
         }
         order->changeStatus(OrderStatus::Cancelled);
+        logEvent(LogLevel::INFO, "ORDER",
+            "Order #" + std::to_string(orderId) + " cancelled by user");
     }
 
     bool hasActiveReservations(int productId) const {
         return mainWarehouse_.getReservedQuantity(productId) > 0;
     }
 };
-

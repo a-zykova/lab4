@@ -39,3 +39,4 @@ public:
     virtual void transferTo(Warehouse& other);
     virtual void printInfo() const;
 };
+std::ostream& operator<<(std::ostream& os, const Product& product);

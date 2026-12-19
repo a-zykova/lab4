@@ -2,7 +2,7 @@
 #include "ConsoleLogger.h"
 #include "FileLogger.h"
 #include "Formatters.h"
-#include "NullLogger.h"
+#include "VoidLogger.h"
 
 #include <iostream>
 #include <stdexcept>

@@ -1,0 +1,11 @@
+{"timestamp": "2026-12-19T03:22:50", "level": "INFO", "source": "USER", "message": "add product Milk \"Молоко фермерское\" 120 1.0 10"}
+{"timestamp": "2026-12-19T03:22:50", "level": "INFO", "source": "WAREHOUSE", "message": "Product #3 (Milk \"Молоко фермерское\") added, qty=10"}
+{"timestamp": "2026-12-19T03:22:50", "level": "INFO", "source": "USER", "message": "create order \"Анна\" 3:2 pickup SPb FREESHIP"}
+{"timestamp": "2026-12-19T03:22:50", "level": "INFO", "source": "WAREHOUSE", "message": "Reserved 2 units of Product #3 (Молоко фермерское), available=8"}
+{"timestamp": "2026-12-19T03:22:50", "level": "INFO", "source": "DELIVERY", "message": "Assigned delivery 'pickup' to Order #1002 (region: SPb, weight: 2.00 кг)"}
+{"timestamp": "2026-12-19T03:22:50", "level": "INFO", "source": "ORDER", "message": "Order #1002 created for customer 'Анна', items: 1, status: Created (Оформлен)"}
+{"timestamp": "2026-12-19T03:22:50", "level": "INFO", "source": "USER", "message": "confirm payment 1002"}
+{"timestamp": "2026-12-19T03:22:50", "level": "INFO", "source": "ORDER", "message": "Order #1002 status changed to PAID, amount: 240.00 руб."}
+{"timestamp": "2026-12-19T03:22:50", "level": "INFO", "source": "USER", "message": "cancel order 1002"}
+{"timestamp": "2026-12-19T03:22:50", "level": "INFO", "source": "WAREHOUSE", "message": "Released reserve of 2 units for Product #3"}
+{"timestamp": "2026-12-19T03:22:50", "level": "INFO", "source": "ORDER", "message": "Order #1002 cancelled by user"}

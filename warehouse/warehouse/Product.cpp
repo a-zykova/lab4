@@ -28,3 +28,11 @@ void Product::printInfo() const {
         << " | Qty: " << quantity_.getValue()
         << " | Weight: " << weight_.getValue() << "kg" << std::endl;
 }
+std::ostream& operator<<(std::ostream& os, const Product& product) {
+    os << "ID: " << product.getId()
+        << " | [" << product.getCategory() << "] " << product.getName()
+        << " | Цена: " << product.getPrice().getValue() << " руб."
+        << " | Вес: " << product.getWeight().getValue()
+        << " | Физич.: " << product.getQuantity().getValue();
+    return os;
+}

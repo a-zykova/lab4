@@ -1,21 +1,3 @@
-#include "LogEvent.h"
-
-#include <chrono>
-#include <ctime>
-#include <iomanip>
-#include <sstream>
-#include <utility>
-
-std::string levelToString(LogLevel level) {
-    switch (level) {
-        case LogLevel::INFO:    return "INFO";
-        case LogLevel::WARNING: return "WARNING";
-        case LogLevel::ERROR:   return "ERROR";
-        case LogLevel::ALERT:   return "ALERT";
-    }
-    return "UNKNOWN";
-}
-
 #pragma once
 
 #include "ILogFormatter.h"

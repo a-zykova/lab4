@@ -164,3 +164,22 @@ void Warehouse::commitReserve(int id, int qty) {
     releaseReserve(id, qty);
     p->changeQuantity(-qty); // Списываем физический остаток со склада при отправке заказа
 }
+std::ostream& operator<<(std::ostream& os, const Warehouse& warehouse) {
+    if (warehouse.size() == 0) {
+        os << "  (склад пуст)";
+        return os;
+    }
+    bool first = true;
+    for (const auto* prod : warehouse) {
+        if (!first) {
+            os << '\n';
+        }
+        first = false;
+        int id = prod->getId();
+        os << "  " << *prod
+            << " | Резерв: " << warehouse.getReservedQuantity(id)
+            << " | Доступно: " << warehouse.getAvailableQuantity(id);
+    }
+    return os;
+}
+

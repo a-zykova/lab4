@@ -133,6 +133,14 @@
     <ClInclude Include="attributes\Quantity.h" />
     <ClInclude Include="attributes\Weight.h" />
     <ClInclude Include="CommandsAndHandlers.h" />
+    <ClInclude Include="Logging\ConsoleLogger.h" />
+    <ClInclude Include="Logging\FileLogger.h" />
+    <ClInclude Include="Logging\Formatters.h" />
+    <ClInclude Include="Logging\ILogFormatter.h" />
+    <ClInclude Include="Logging\ILogger.h" />
+    <ClInclude Include="Logging\LogEvent.h" />
+    <ClInclude Include="Logging\LoggingProxy.h" />
+    <ClInclude Include="Logging\VoidLogger.h" />
     <ClInclude Include="OrderSystem.h" />
     <ClInclude Include="products\Product.h" />
     <ClInclude Include="ShopFacade.h" />
@@ -143,6 +151,12 @@
     <ClInclude Include="warehouse\warehouse\Warehouse.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Logging\ConsoleLogger.cpp" />
+    <ClCompile Include="Logging\FileLogger.cpp" />
+    <ClCompile Include="Logging\Formatters.cpp" />
+    <ClCompile Include="Logging\LogEvent.cpp" />
+    <ClCompile Include="Logging\LoggingProxy.cpp" />
+    <ClCompile Include="Logging\VoidLogger.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="OrderSystem.cpp" />
     <ClCompile Include="warehouse\warehouse\Factories.cpp" />

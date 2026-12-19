@@ -1,4 +1,5 @@
-#include "NullLogger.h"
+#include "VoidLogger.h"
+
 
 void NullLogger::log(const LogEvent&) {
     // Ничего не делает: логирование отключено

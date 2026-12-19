@@ -395,3 +395,8 @@ void OrderCenter::onOrderStatusChanged(const OrderStatusEvent& event) {
         }
     }
 }
+std::ostream& operator<<(std::ostream& os, const Order& order) {
+    os << order.summary();
+    return os;
+}
+

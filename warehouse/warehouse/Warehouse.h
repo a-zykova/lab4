@@ -65,3 +65,4 @@ public:
     ConstWarehouseIterator begin() const;
     ConstWarehouseIterator end() const;
 };
+std::ostream& operator<<(std::ostream& os, const Warehouse& warehouse);

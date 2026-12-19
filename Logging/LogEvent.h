@@ -1,6 +1,9 @@
 #pragma once
 
 #include <string>
+#ifdef ERROR
+#undef ERROR
+#endif
 
 enum class LogLevel {
     INFO,

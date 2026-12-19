@@ -328,3 +328,71 @@ public:
         return IInputHandler::handle(input);
     }
 };
+class SetLoggerCommand : public ICommand {
+private:
+    std::string type_;
+    std::string filename_;
+public:
+    SetLoggerCommand(std::string type, std::string filename = "")
+        : type_(std::move(type)), filename_(std::move(filename)) {
+    }
+
+    void execute(ShopFacade& facade) override {
+        facade.setLogger(type_, filename_);
+    }
+};
+
+class SetFormatCommand : public ICommand {
+private:
+    std::string format_;
+public:
+    explicit SetFormatCommand(std::string format)
+        : format_(std::move(format)) {
+    }
+
+    void execute(ShopFacade& facade) override {
+        facade.setFormat(format_);
+    }
+};
+
+// Настройка логирования (set_logger, set_format)
+class LoggingCommandHandler : public IInputHandler {
+public:
+    std::unique_ptr<ICommand> handle(const std::string& input) override {
+        std::istringstream iss(input);
+        std::string cmd;
+        iss >> cmd;
+
+        if (cmd == "set_logger") {
+            std::string type;
+            if (!(iss >> type)) {
+                throw std::invalid_argument("Формат: set_logger <console|file <filename>|null>");
+            }
+            if (type == "file") {
+                std::string filename;
+                if (!(iss >> filename)) {
+                    throw std::invalid_argument("Формат: set_logger file <filename>");
+                }
+                ensureNoExtraTokens(iss, "set_logger file");
+                return std::make_unique<SetLoggerCommand>(type, filename);
+            }
+            if (type == "console" || type == "null") {
+                ensureNoExtraTokens(iss, "set_logger");
+                return std::make_unique<SetLoggerCommand>(type);
+            }
+            throw std::invalid_argument("Неизвестный тип логгера: " + type + " (доступны: console, file, null)");
+        }
+
+        if (cmd == "set_format") {
+            std::string format;
+            if (!(iss >> format)) {
+                throw std::invalid_argument("Формат: set_format <text|json|csv>");
+            }
+            ensureNoExtraTokens(iss, "set_format");
+            return std::make_unique<SetFormatCommand>(format);
+        }
+
+        return IInputHandler::handle(input);
+    }
+};
+

@@ -3,6 +3,8 @@
 #include <map>
 #include <unordered_map>
 #include <set>
+#include "Logging/ILogger.h"
+
 
 
 class IShippingStrategy {
@@ -187,6 +189,8 @@ public:
     }
 
 };
+std::ostream& operator<<(std::ostream& os, const Order& order);
+
 
 // ÖÅÍÒÐ ÓÏÐÀÂËÅÍÈß ÇÀÊÀÇÀÌÈ 
 
@@ -197,8 +201,13 @@ private:
     Money grossTurnover_{ 0 };   // Âàëîâûé îáîðîò (âñå îïëàòû)
     Money totalRefunds_{ 0 };    // Âîçâðàòû (îòìåíû ïîñëå îïëàòû)
     std::map<std::string, Money> customerBonusWallet_;
+    std::shared_ptr<ILogger> logger_;
+
 
 public:
+    explicit OrderCenter(std::shared_ptr<ILogger> logger = nullptr)
+        : logger_(std::move(logger)) {
+    }
     std::shared_ptr<Order> createOrder(const std::string& customer, const std::string& region);
     int activeOrdersCount(const std::string& customer) const;
     Money grossTurnover() const noexcept { return grossTurnover_; }
@@ -212,7 +221,10 @@ public:
             if (o->id() == orderId) return o;
         }
         return nullptr;
+       
+
     }
 
     void onOrderStatusChanged(const OrderStatusEvent& event) override;
+
 };

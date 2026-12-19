@@ -1,5 +1,6 @@
 #pragma once
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <vector>
 #include <memory>
@@ -7,6 +8,7 @@
 #include <stdexcept>
 #include "ShopMediator.h"
 #include "warehouse/warehouse/Factories.h"
+#include "Logging/LoggingProxy.h"
 
 class ShopFacade;
 
@@ -41,33 +43,61 @@ private:
     std::unordered_map<int, std::unique_ptr<Warehouse>>& warehouses_;
     OrderCenter& orderCenter_;
     ShopMediator& mediator_;
+    std::shared_ptr<LoggingProxy> logger_;
     std::unique_ptr<IInputHandler> inputChain_;
+
+    static bool isLoggingConfigCommand(const std::string& rawInput) {
+        std::istringstream iss(rawInput);
+        std::string firstWord;
+        iss >> firstWord;
+        return firstWord == "set_logger" || firstWord == "set_format";
+    }
 
 public:
     ShopFacade(Warehouse& mainWh,
         std::unordered_map<int, std::unique_ptr<Warehouse>>& warehouses,
         OrderCenter& center,
-        ShopMediator& mediator)
+        ShopMediator& mediator,
+        std::shared_ptr<LoggingProxy> logger)
         : mainWarehouse_(mainWh), warehouses_(warehouses),
-        orderCenter_(center), mediator_(mediator) {
+        orderCenter_(center), mediator_(mediator), logger_(std::move(logger)) {
+        if (!logger_) {
+            throw std::invalid_argument("ShopFacade: logger cannot be null");
+        }
     }
 
     void setInputHandler(std::unique_ptr<IInputHandler> chain) {
         inputChain_ = std::move(chain);
     }
 
-    // Единый вход для обработки текстовых команд пользователя
+    void setLogger(const std::string& type, const std::string& filename = "") {
+        logger_->setLoggerFromString(type, filename);
+    }
+
+    void setFormat(const std::string& type) {
+        logger_->setFormatterFromString(type);
+    }
+
     void processInput(const std::string& rawInput) {
         if (!inputChain_) {
             throw std::runtime_error("Цепочка обработчиков ввода не настроена");
         }
-        auto command = inputChain_->handle(rawInput);
-        if (command) {
-            command->execute(*this);
+        if (!isLoggingConfigCommand(rawInput)) {
+            logger_->log(LogEvent(LogLevel::INFO, "USER", rawInput));
+        }
+        try {
+            auto command = inputChain_->handle(rawInput);
+            if (command) {
+                command->execute(*this);
+            }
+        }
+        catch (const std::exception& ex) {
+            logger_->log(LogEvent(LogLevel::ERROR, "ERROR", ex.what()));
+            throw;
         }
     }
 
-    // --- 1. Операции с товарами (делегируют в Warehouse и фабрики ЛР №1) ---
+    // --- 1. Операции с товарами ---
     void addProduct(const std::string& type, const std::string& name,
         int priceRub, double weightKg, int qty) {
         if (priceRub < 0) throw std::invalid_argument("Цена не может быть отрицательной");
@@ -95,6 +125,9 @@ public:
         );
         int id = product->getId();
         mainWarehouse_.addProduct(std::move(product));
+
+        logger_->log(LogEvent(LogLevel::INFO, "WAREHOUSE",
+            "Product #" + std::to_string(id) + " (" + type + " \"" + name + "\") added, qty=" + std::to_string(qty)));
         std::cout << "[OK] Товар добавлен: ID=" << id << " (" << name << ", " << priceRub << " руб., " << qty << " шт.)\n";
     }
 
@@ -103,7 +136,12 @@ public:
         Product* p = mainWarehouse_.findById(id);
         if (!p) throw std::invalid_argument("Товар с ID=" + std::to_string(id) + " не найден");
 
+        int oldPrice = p->getPrice().getValue();
         p->setPrice(Price(newPriceRub));
+
+        logger_->log(LogEvent(LogLevel::INFO, "PRICE",
+            "Product #" + std::to_string(id) + " (" + p->getName() + ") changed price from " +
+            std::to_string(oldPrice) + " to " + std::to_string(newPriceRub)));
         std::cout << "[OK] Цена товара ID=" << id << " изменена на " << newPriceRub << " руб.\n";
     }
 
@@ -117,6 +155,10 @@ public:
                 std::to_string(mainWarehouse_.getReservedQuantity(id)) + " шт.)");
         }
         p->changeQuantity(delta);
+
+        logger_->log(LogEvent(LogLevel::INFO, "WAREHOUSE",
+            "Product #" + std::to_string(id) + " quantity changed by " + std::to_string(delta) +
+            ", new physical qty=" + std::to_string(p->getQuantity().getValue())));
         std::cout << "[OK] Остаток товара ID=" << id << " изменён на " << delta
             << " (текущий физический остаток: " << p->getQuantity().getValue() << " шт.)\n";
     }
@@ -135,6 +177,9 @@ public:
 
         p->transferTo(*whIt->second);
         mainWarehouse_.removeById(id);
+
+        logger_->log(LogEvent(LogLevel::INFO, "WAREHOUSE",
+            "Product #" + std::to_string(id) + " moved to Warehouse #" + std::to_string(targetWarehouseId)));
         std::cout << "[OK] Товар ID=" << id << " перемещён на склад №" << targetWarehouseId << "\n";
     }
 
@@ -146,29 +191,19 @@ public:
             throw std::logic_error("Нельзя удалить товар ID=" + std::to_string(id) + ": есть активные резервы в заказах");
         }
         mainWarehouse_.removeById(id);
+
+        logger_->log(LogEvent(LogLevel::INFO, "WAREHOUSE",
+            "Product #" + std::to_string(id) + " removed from main Warehouse"));
         std::cout << "[OK] Товар ID=" << id << " удалён со склада\n";
     }
 
-
     void showProducts() const {
-        std::cout << "\n--- КАТАЛОГ ОСНОВНОГО СКЛАДА (через WarehouseIterator ЛР №1) ---\n";
-        if (mainWarehouse_.size() == 0) {
-            std::cout << "  (склад пуст)\n";
-            return;
-        }
-        for (const auto* prod : mainWarehouse_) {
-            int id = prod->getId();
-            std::cout << "  ID: " << id
-                << " | [" << prod->getCategory() << "] " << prod->getName()
-                << " | Цена: " << prod->getPrice().getValue() << " руб."
-                << " | Вес: " << prod->getWeight().getValue()
-                << " | Физич.: " << prod->getQuantity().getValue()
-                << " | Резерв: " << mainWarehouse_.getReservedQuantity(id)
-                << " | Доступно: " << mainWarehouse_.getAvailableQuantity(id) << "\n";
-        }
+        std::ostringstream oss;
+        oss << mainWarehouse_;
+        std::cout << "\n--- КАТАЛОГ ОСНОВНОГО СКЛАДА ---\n" << oss.str() << "\n";
     }
 
-    // --- 2. Операции с заказами (делегируют в ShopMediator и OrderCenter ЛР №2) ---
+    // --- 2. Операции с заказами ---
     void createOrder(const std::string& customer,
         const std::vector<OrderLineInput>& items,
         const std::string& deliveryType,
@@ -194,19 +229,19 @@ public:
     }
 
     void showOrders() const {
-        std::cout << "\n--- СПИСОК ЗАКАЗОВ (OrderCenter ЛР №2) ---\n";
+        std::cout << "\n--- СПИСОК ЗАКАЗОВ ---\n";
         const auto& all = orderCenter_.allOrders();
         if (all.empty()) {
             std::cout << "  (заказов нет)\n";
             return;
         }
         for (const auto& ord : all) {
-            std::cout << ord->summary() << "\n";
+            std::cout << *ord << "\n";
         }
     }
 
     void showStatistics() const {
-        std::cout << "\n--- СТАТИСТИКА МАГАЗИНА (Observer ЛР №2) ---\n"
+        std::cout << "\n--- СТАТИСТИКА МАГАЗИНА ---\n"
             << "  Всего заказов:    " << orderCenter_.allOrders().size() << "\n"
             << "  Валовый оборот:   " << orderCenter_.grossTurnover().format() << "\n"
             << "  Возвраты:         " << orderCenter_.totalRefunds().format() << "\n"
@@ -214,7 +249,7 @@ public:
     }
 
     void printHelp() const {
-        std::cout << "\n=== СПРАВКА ПО КОМАНДАМ (Единицы: цена в рублях, вес в ед. склада) ===\n"
+        std::cout << "\n=== СПРАВКА ПО КОМАНДАМ ===\n"
             << "  add product <Smartphone|Laptop|TShirt|Jacket|Milk|Bread> \"<Название>\" <Цена> <Вес> <Кол-во>\n"
             << "  change price <id> <НоваяЦена>\n"
             << "  change quantity <id> <Дельта (+/- целое)>\n"
@@ -227,7 +262,10 @@ public:
             << "  cancel order <orderId>\n"
             << "  show orders\n"
             << "  show statistics\n"
+            << "  set_logger <console|file|null> [filename]\n"
+            << "  set_format <text|json|csv>\n"
             << "  help\n"
             << "  exit\n\n";
     }
+
 };
